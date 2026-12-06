@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>regexlab — watch a regex run as a state machine</title>
+<meta name="description" content="Type a regular expression and a test string, and watch regexlab compile it to an NFA and step through the match — a from-scratch, linear-time regex engine that never backtracks." />
+<meta property="og:title" content="regexlab — a regex engine built from scratch" />
+<meta property="og:description" content="Compiles a regex to a Thompson NFA and matches in linear time — no catastrophic backtracking. Watch it run, state by state." />
+<meta property="og:image" content="https://velutinous.github.io/regexlab/social.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<style>
+  :root {
+    --bg:#0e0e13; --panel:#17171f; --panel2:#1e1e28; --line:#2a2a37;
+    --ink:#ececf1; --mut:#9a9ab0; --purple:#7F5AF0; --green:#2CB67D;
+    --amber:#f0a73a; --red:#e5484d; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:40px 24px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:28px; letter-spacing:-.02em; }
+  h1 .a { color:var(--purple); } h1 .b { color:var(--green); }
+  .tag { color:var(--mut); margin:0; }
+  main { max-width:1100px; margin:0 auto; padding:16px 24px 64px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:18px; }
+  .inputs { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:760px){ .inputs{ grid-template-columns:1fr; } }
+  label { display:block; color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; }
+  input { width:100%; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:14px/1.4 var(--mono); }
+  input.bad { border-color:var(--red); }
+  .samples { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .samples code { cursor:pointer; background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:3px 9px; font:12.5px/1.4 var(--mono); color:#c9c9da; }
+  .samples code:hover { border-color:var(--purple); }
+  .verdict { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:4px; }
+  .badge { padding:4px 12px; border-radius:999px; font-size:13px; font-weight:600; }
+  .badge.yes { background:rgba(44,182,125,.16); color:var(--green); }
+  .badge.no { background:rgba(229,72,77,.16); color:var(--red); }
+  .badge.err { background:rgba(240,167,58,.16); color:var(--amber); }
+  .ms { color:var(--mut); font:12.5px/1 var(--mono); }
+  .controls { display:flex; gap:8px; align-items:center; margin:14px 0 6px; flex-wrap:wrap; }
+  button { background:var(--purple); color:#fff; border:0; border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--mut); border:1px solid var(--line); }
+  button:disabled { opacity:.4; cursor:default; }
+  .tape { font:18px/1 var(--mono); letter-spacing:2px; margin:6px 0 2px; }
+  .tape b { color:var(--purple); background:rgba(127,90,240,.18); border-radius:3px; padding:2px 1px; }
+  .tape .done { color:var(--mut); }
+  .diagram { overflow:auto; border:1px solid var(--line); border-radius:8px; background:
+    radial-gradient(circle at 20% 10%, rgba(127,90,240,.05), transparent 40%),
+    radial-gradient(circle at 90% 90%, rgba(44,182,125,.05), transparent 40%), #0b0b12; }
+  svg text { font-family:var(--mono); }
+  .legend { color:var(--mut); font-size:12px; margin-top:8px; display:flex; gap:16px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:14px; height:3px; vertical-align:middle; margin-right:5px; border-radius:2px; }
+  .note { color:var(--mut); font-size:13px; margin-top:14px; }
+  a { color:var(--purple); } code { font-family:var(--mono); }
+</style>
+</head>
+<body>
+<header>
+  <p class="tag">a regex engine built from scratch · zero dependencies</p>
+  <h1><span class="a">regex</span><span class="b">lab</span></h1>
+  <p class="tag">Type a regular expression and a string. regexlab compiles the pattern to a state machine (a Thompson NFA) and matches by stepping every possible state at once — so it runs in linear time and never backtracks. Watch it run below.</p>
+</header>
+<main>
+  <section class="card">
+    <div class="inputs">
+      <div>
+        <label for="pat">Pattern</label>
+        <input id="pat" spellcheck="false" value="a(b|c)*d" />
+      </div>
+      <div>
+        <label for="str">Test string</label>
+        <input id="str" spellcheck="false" value="abccbd" />
+      </div>
+    </div>
+    <div class="samples" id="samples"></div>
+    <div class="verdict" id="verdict" style="margin-top:14px"></div>
+  </section>
+
+  <section class="card">
+    <div class="controls">
+      <button id="play">▶ Run</button>
+      <button id="stepb" class="ghost">◀ Step</button>
+      <button id="stepf" class="ghost">Step ▶</button>
+      <button id="reset" class="ghost">Reset</button>
+      <span class="ms" id="posinfo"></span>
+    </div>
+    <div class="tape" id="tape"></div>
+    <div class="diagram"><svg id="svg" width="100%" height="360"></svg></div>
+    <div class="legend">
+      <span><i style="background:#7F5AF0"></i>character / class edge</span>
+      <span><i style="background:#3a3a4a"></i>ε (empty) move</span>
+      <span><span style="color:var(--green)">●</span> active now</span>
+      <span><span style="color:var(--green)">◎</span> accept state</span>
+    </div>
+  </section>
+
+  <p class="note">Patterns like <code>(a+)+c</code> famously make backtracking engines hang for minutes on a long non-matching string — a "ReDoS". Because regexlab keeps the set of all possible states instead of trying paths one by one, it answers the same pattern in a millisecond. The CLI (<code>regexlab test / match / grep</code>) runs the same engine. <a href="https://github.com/velutinous/regexlab">Source &amp; install on GitHub</a>.</p>
+</main>
+
+<script type="module">
+import { parse } from "../lib/parse.js";
+import { compile, labelConsumes } from "../lib/nfa.js";
+import { regex, trace } from "../lib/match.js";
+
+const SAMPLES = [
+  ["a(b|c)*d", "abccbd"], ["^\\d{4}-\\d{2}-\\d{2}$", "2026-12-06"],
+  ["colou?r", "colour"], ["(a+)+c", "aaaaaaaaaaaaaaaaaaaa!"],
+  ["[\\w.]+@[\\w]+\\.[a-z]+", "luca@example.com"], ["(cat|dog)s?", "cats"],
+];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+let compiled = null;   // { nfa, layout }
+let tr = null;         // trace steps
+let step = 0;
+
+function labelText(l) {
+  if (l.kind === "eps") return "ε";
+  if (l.kind === "any") return ".";
+  if (l.kind === "char") return l.ch === " " ? "␣" : l.ch;
+  if (l.kind === "anchor") return l.at === "start" ? "^" : "$";
+  if (l.kind === "class") {
+    const n = l.node;
+    let t = (n.singles || []).join("") + (n.ranges || []).map(([a, b]) => `${a}-${b}`).join("");
+    if (n.classes && n.classes.length) t += "…";
+    return "[" + (n.negate ? "^" : "") + (t.slice(0, 6) || "…") + "]";
+  }
+  return "?";
+}
+
+// Layered left-to-right layout: layer = shortest-path distance from start.
+function layout(nfa) {
+  const n = nfa.states.length;
+  const layer = new Array(n).fill(-1);
+  layer[nfa.start] = 0;
+  const q = [nfa.start];
+  while (q.length) {
+    const u = q.shift();
+    for (const { to } of nfa.states[u].out) if (layer[to] === -1) { layer[to] = layer[u] + 1; q.push(to); }
+  }
+  for (let i = 0; i < n; i++) if (layer[i] === -1) layer[i] = 0;
+  const byLayer = {};
+  for (let i = 0; i < n; i++) (byLayer[layer[i]] ??= []).push(i);
+  const COL = 120, ROW = 72, PADX = 48, PADY = 44;
+  const pos = new Array(n);
+  let maxRow = 0;
+  for (const L of Object.keys(byLayer)) {
+    byLayer[L].forEach((id, k) => { pos[id] = { x: PADX + L * COL, y: PADY + k * ROW }; });
+    maxRow = Math.max(maxRow, byLayer[L].length);
+  }
+  const width = PADX * 2 + (Math.max(...Object.keys(byLayer).map(Number)) ) * COL + 40;
+  const height = PADY * 2 + (maxRow - 1) * ROW + 10;
+  return { pos, width: Math.max(width, 400), height: Math.max(height, 200) };
+}
+
+function build() {
+  const patEl = $("pat");
+  let ast;
+  try { ast = parse(patEl.value); patEl.classList.remove("bad"); }
+  catch (err) { patEl.classList.add("bad"); compiled = null; $("verdict").innerHTML = `<span class="badge err">pattern error</span> <span class="ms">${esc(err.message)}</span>`; drawEmpty(); return; }
+  const nfa = compile(ast);
+  compiled = { nfa, layout: layout(nfa) };
+  runVerdict();
+  tr = trace(nfa, $("str").value);
+  step = 0;
+  draw();
+}
+
+function runVerdict() {
+  const re = regex($("pat").value);
+  const s = $("str").value;
+  const t0 = performance.now();
+  const whole = re.fullmatch(s);
+  const anywhere = re.test(s);
+  const ms = (performance.now() - t0).toFixed(2);
+  const b = whole ? `<span class="badge yes">full match</span>` : anywhere ? `<span class="badge yes">matches (substring)</span>` : `<span class="badge no">no match</span>`;
+  $("verdict").innerHTML = `${b} <span class="ms">${re.nfa.states.length} states · matched in ${ms} ms</span>`;
+}
+
+function drawEmpty() { $("svg").innerHTML = ""; $("tape").innerHTML = ""; }
+
+function draw() {
+  if (!compiled) return;
+  const { nfa, layout: lay } = compiled;
+  const svg = $("svg");
+  const active = new Set(tr.steps[step]?.active || []);
+  svg.setAttribute("viewBox", `0 0 ${lay.width} ${lay.height}`);
+  svg.setAttribute("height", Math.min(lay.height, 520));
+  const R = 16;
+  let edges = "", loops = "", nodes = "";
+  // edges
+  nfa.states.forEach((st) => {
+    const a = lay.pos[st.id];
+    st.out.forEach((e, k) => {
+      const b = lay.pos[e.to];
+      const isEps = e.label.kind === "eps";
+      const col = isEps ? "#3a3a4a" : e.label.kind === "anchor" ? "#f0a73a" : "#7F5AF0";
+      const dash = isEps ? 'stroke-dasharray="4 3"' : "";
+      let d, lx, ly;
+      if (e.to === st.id) { // self loop
+        d = `M ${a.x} ${a.y - R} C ${a.x - 26} ${a.y - R - 34}, ${a.x + 26} ${a.y - R - 34}, ${a.x} ${a.y - R}`;
+        lx = a.x; ly = a.y - R - 30;
+      } else {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const curve = dx < 0 ? 26 : (dy !== 0 ? 14 : 0); // bow back-edges and same-column
+        const nx = -dy, ny = dx; const len = Math.hypot(nx, ny) || 1;
+        const cx = mx + (nx / len) * curve, cy = my + (ny / len) * curve - (dx < 0 ? 22 : 0);
+        d = `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
+        lx = cx; ly = cy - 4;
+      }
+      const seg = `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" ${dash} marker-end="url(#arrow)"/>` +
+        `<text x="${lx}" y="${ly}" fill="${isEps ? '#6e6e86' : '#c9b8ff'}" font-size="12" text-anchor="middle">${esc(labelText(e.label))}</text>`;
+      if (e.to === st.id) loops += seg; else edges += seg;
+    });
+  });
+  // nodes
+  nfa.states.forEach((st) => {
+    const p = lay.pos[st.id];
+    const on = active.has(st.id);
+    const isAccept = st.id === nfa.accept;
+    const fill = on ? "#2CB67D" : "#17171f";
+    const stroke = on ? "#2CB67D" : isAccept ? "#2CB67D" : "#3a3a4a";
+    const inner = isAccept ? `<circle cx="${p.x}" cy="${p.y}" r="${R - 4}" fill="none" stroke="${on ? '#0b0b12' : '#2CB67D'}" stroke-width="1.4"/>` : "";
+    const tcol = on ? "#06281b" : "#9a9ab0";
+    nodes += `<g>${st.id === nfa.start ? `<path d="M ${p.x - R - 16} ${p.y} L ${p.x - R} ${p.y}" stroke="#2CB67D" stroke-width="1.6" marker-end="url(#arrow)"/>` : ""}` +
+      `<circle cx="${p.x}" cy="${p.y}" r="${R}" fill="${fill}" stroke="${stroke}" stroke-width="${on ? 2.4 : 1.6}"/>${inner}` +
+      `<text x="${p.x}" y="${p.y + 4}" fill="${tcol}" font-size="11" text-anchor="middle">${st.id}</text></g>`;
+  });
+  svg.innerHTML = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5a5a70"/></marker></defs>${edges}${loops}${nodes}`;
+  drawTape();
+}
+
+function drawTape() {
+  const s = $("str").value;
+  const pos = tr.steps[step]?.pos ?? 0;
+  const html = [...s].map((ch, i) => i < pos ? `<span class="done">${esc(ch)}</span>` : i === pos ? `<b>${esc(ch)}</b>` : esc(ch)).join("");
+  $("tape").innerHTML = html || "<span class='done'>(empty string)</span>";
+  const st = tr.steps[step];
+  $("posinfo").textContent = `step ${step}/${tr.steps.length - 1} · position ${pos}${step === tr.steps.length - 1 ? (tr.accepted ? " · accepted ✓" : "") : ""} · ${st ? st.active.length : 0} active states`;
+}
+
+$("samples").innerHTML = SAMPLES.map(([p, s]) => `<code data-p="${esc(p)}" data-s="${esc(s)}">${esc(p)}</code>`).join("");
+$("samples").querySelectorAll("code").forEach((el) => el.addEventListener("click", () => { $("pat").value = el.dataset.p; $("str").value = el.dataset.s; build(); }));
+$("pat").addEventListener("input", build);
+$("str").addEventListener("input", build);
+$("reset").addEventListener("click", () => { step = 0; draw(); });
+$("stepf").addEventListener("click", () => { if (tr && step < tr.steps.length - 1) { step++; draw(); } });
+$("stepb").addEventListener("click", () => { if (step > 0) { step--; draw(); } });
+let timer = null;
+$("play").addEventListener("click", () => {
+  if (!tr) return;
+  if (timer) { clearInterval(timer); timer = null; $("play").textContent = "▶ Run"; return; }
+  step = 0; draw(); $("play").textContent = "⏸ Pause";
+  timer = setInterval(() => {
+    if (step >= tr.steps.length - 1) { clearInterval(timer); timer = null; $("play").textContent = "▶ Run"; return; }
+    step++; draw();
+  }, 650);
+});
+
+build();
