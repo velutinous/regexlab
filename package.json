@@ -1,0 +1,21 @@
+{
+  "name": "regexlab",
+  "version": "1.0.0",
+  "description": "A regular-expression engine built from scratch — parses a pattern to an AST, compiles a Thompson NFA, and matches in linear time with no backtracking, so patterns that hang other engines return instantly. Zero dependencies.",
+  "type": "module",
+  "bin": { "regexlab": "bin/regexlab.js" },
+  "exports": {
+    ".": "./lib/index.js",
+    "./parse": "./lib/parse.js",
+    "./nfa": "./lib/nfa.js",
+    "./match": "./lib/match.js"
+  },
+  "files": ["lib", "bin", "LICENSE", "README.md"],
+  "scripts": { "test": "node --test" },
+  "keywords": ["regex", "regular-expression", "nfa", "thompson", "finite-automaton", "redos", "linear-time", "from-scratch", "zero-dependencies"],
+  "license": "MIT",
+  "author": "Luca",
+  "repository": { "type": "git", "url": "https://github.com/velutinous/regexlab.git" },
+  "homepage": "https://velutinous.github.io/regexlab/demo/",
+  "engines": { "node": ">=20" }
+}
