@@ -66,8 +66,8 @@ test("anchors ^ and $", () => {
 });
 
 test("search finds the leftmost-longest match", () => {
-  assert.deepEqual(find("a+", "xxaaayy"), { index: 2, match: "aaa" });
-  assert.deepEqual(find("\\d+", "abc123def456"), { index: 3, match: "123" });
+  assert.deepEqual(find("a+", "xxaaayy"), { index: 2, end: 5, match: "aaa" });
+  assert.deepEqual(find("\\d+", "abc123def456"), { index: 3, end: 6, match: "123" });
   assert.equal(find("zzz", "abc"), null);
 });
 
@@ -116,4 +116,25 @@ test("literal escaped metacharacters", () => {
   assert.ok(full("a\\.b", "a.b"));
   assert.ok(!full("a\\.b", "axb"));
   assert.ok(full("\\(\\)", "()"));
+});
+
+test("search reports index, end and match", () => {
+  const m = regex("a(b|c)*d").search("xabccbdx");
+  assert.deepEqual(m, { index: 1, end: 7, match: "abccbd" });
+  // end is the exclusive end offset: slice(index, end) === match
+  assert.equal("xabccbdx".slice(m.index, m.end), m.match);
+  assert.equal(regex("zzz").search("abc"), null);
+});
+
+test("findAll returns every non-overlapping leftmost-longest match", () => {
+  const ms = regex("a+").findAll("aa bbb aaa b a");
+  assert.deepEqual(ms.map((m) => m.match), ["aa", "aaa", "a"]);
+  assert.deepEqual(ms.map((m) => [m.index, m.end]), [[0, 2], [7, 10], [13, 14]]);
+});
+
+test("findAll makes progress on an empty match instead of looping", () => {
+  // a* can match the empty string; findAll must advance, not spin forever
+  const ms = regex("a*").findAll("baa");
+  assert.deepEqual(ms.map((m) => m.match), ["", "aa", ""]);
+  assert.deepEqual(regex("x*").findAll(""), [{ index: 0, end: 0, match: "" }]);
 });

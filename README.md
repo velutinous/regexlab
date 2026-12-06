@@ -42,16 +42,27 @@ pattern ──parse──▶ AST ──compile──▶ Thompson NFA ──simul
 ```
 npx github:velutinous/regexlab test    "<pattern>" "<string>"   # match anywhere? exit 0 / 1
 npx github:velutinous/regexlab match   "<pattern>" "<string>"   # print the leftmost-longest match
+npx github:velutinous/regexlab findall "<pattern>" "<string>"   # print every non-overlapping match
 npx github:velutinous/regexlab grep    "<pattern>" <file>       # print lines that match
 npx github:velutinous/regexlab explain "<pattern>"              # show the AST and NFA state count
+npx github:velutinous/regexlab bench   "<pattern>" "<string>"   # time one match and show the NFA size
 ```
 
 ```console
 $ regexlab match "a(b|c)*d" "xabccbdx"
 {"index":1,"end":7,"match":"abccbd"}
 
-$ regexlab test "(a+)+c" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"   # returns instantly
-no match
+$ regexlab findall "a+" "aa bbb aaa b a"
+{"index":0,"end":2,"match":"aa"}
+{"index":7,"end":10,"match":"aaa"}
+{"index":13,"end":14,"match":"a"}
+
+$ regexlab bench "(a+)+c" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"   # 40 a's — returns instantly
+pattern   (a+)+c
+input     40 chars
+NFA       8 states
+result    no match
+time      0.3 ms
 ```
 
 ## Library
@@ -62,6 +73,7 @@ import { regex } from "regexlab";
 const re = regex("a(b|c)*d");
 re.test("xabccbdx");    // true   — matches anywhere
 re.search("xabccbdx");  // { index: 1, end: 7, match: "abccbd" }  — leftmost-longest
+re.findAll("ab cd ab"); // [ {index,end,match}, … ]  — every non-overlapping match
 re.fullmatch("abccbd"); // true   — must match the whole string
 re.trace("abccbd");     // per-step active state sets (used by the visualiser)
 ```
