@@ -4,6 +4,12 @@ A regular-expression engine **built from scratch** — it parses a pattern into 
 
 Zero dependencies. Runs on Node ≥ 20 and, because the core touches no Node APIs, unchanged in the browser.
 
+## Try it
+
+**[Watch a regex run as a state machine →](https://velutinous.github.io/regexlab/demo/)**
+
+The live demo compiles your pattern to an NFA and steps through the match one character at a time, highlighting the active states — the exact `lib/` code, running in your browser. Load the `(a+)+c` sample and step through it to see why it can't blow up.
+
 ## Why this exists
 
 Most regex engines (including JavaScript's built-in `RegExp`) match by **backtracking**. On an "evil" pattern like `(a+)+c` against a string of `a`s that ends without a `c`, backtracking explores exponentially many ways to split the input and appears to hang — this is the basis of [ReDoS](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS) denial-of-service attacks.
